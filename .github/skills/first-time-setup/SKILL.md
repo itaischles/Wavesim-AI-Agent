@@ -39,7 +39,7 @@ description: 'Guided, step-by-step first-time configuration of the Wavesim agent
 3. **Wavesim workbench** (`workbench_path`): normally
    `%APPDATA%\FreeCAD\v1-1\Mod\wavesim-workbench`. Why: runs are started and
    exported with the workbench's `runner.py` / `exporter.py`. It must be a
-   current `master` of Wavesim-FreeCAD-Workbench (it contains the scripting API
+   current `master` (v0.3 or later) of Wavesim-FreeCAD-Workbench (it contains the scripting API
    and the Agent bridge; older checkouts lack `bridge.py` / `exporter.py`, which
    `check_environment` reports). If it is outdated, ask the user to update it
    (git pull in that folder) — you do not run it.

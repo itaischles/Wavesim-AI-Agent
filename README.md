@@ -3,7 +3,7 @@
 An AI agent for VS Code (GitHub Copilot agent mode, or Claude Code) that drives an
 electromagnetic simulation workflow — specification ↔ CAD → setup → run →
 results — in the user's **live FreeCAD window** with the Wavesim
-FDTD/electrostatic solver and its FreeCAD workbench. It consists of the custom
+FDTD, electrostatic and magnetostatic solvers and their FreeCAD workbench. It consists of the custom
 **Wavesim** agent and its skills ([.github/](.github/)) and the MCP tool server
 `wavesim_agent_mcp`. The agent works only through a curated set of MCP tools: it
 never runs code and never writes arbitrary files.
@@ -25,10 +25,10 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for details and
 
 * Windows 10/11.
 * **FreeCAD 1.1** (bundled Python 3.11).
-* The **Wavesim workbench** (current `master`, which includes the scripting API
-  and the Agent bridge), installed as
+* The **Wavesim workbench** v0.3 or later (current `master`, which includes the
+  scripting API and the Agent bridge), installed as
   `%APPDATA%\FreeCAD\v1-1\Mod\wavesim-workbench`.
-* The **Wavesim** solver repository and a Python (≥ 3.10) with `numpy scipy
+* The **Wavesim** solver repository (v0.3 or later for magnetostatics) and a Python (≥ 3.10) with `numpy scipy
   numba matplotlib pillow` (the "Wavesim Python"; the workbench's Settings dialog
   calls it *Solver Python interpreter*). Optional: `PySpice` + ngspice for SPICE
   ports, `ffmpeg` on PATH for MP4 animations.
@@ -90,6 +90,20 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for details and
    works only with this folder open as the workspace.
 7. In chat, ask the agent to run `check_environment`; every required item should
    pass.
+
+## Solver modes
+
+| Mode | Driven by | Results |
+|---|---|---|
+| Full wave (`fdtd`) | Point sources, Gaussian beams, lumped/modal/SPICE ports | Fields vs time, spectra, Z(f), port matrix, Touchstone |
+| `electrostatic` | Conductor potentials or floating charges (`set_potential`) | Capacitance matrix, charges, φ/E/D slices and curves |
+| `magnetostatic` | DC currents: `add_current_loop` (Set Current) and `add_current_port` (Current Port, current or voltage drive) | Inductance matrix, coupling, DC resistance, flux linkage, B/H/A/J slices |
+
+Choose the mode with `create_project(solver_mode=...)` or `set_solver_mode`. In
+magnetostatics, `carries_current` on a material decides which bodies carry a
+port's current, and `set_domain(ms_boundaries=...)` sets each face to a flux wall
+or symmetry. There is no open boundary: compare the two before quoting a
+free-space inductance.
 
 ## Using the agent
 

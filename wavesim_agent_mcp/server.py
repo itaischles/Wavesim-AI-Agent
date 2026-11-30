@@ -43,11 +43,13 @@ Tools for building and running Wavesim electromagnetic simulations in the user's
 live FreeCAD window. Workflow: check_environment -> create_project/open_project ->
 write_specs + write_params (PARAMS.md is the source of truth for every number) ->
 geometry tools (dimensions as '3 mm' or '=PARAM_EXPR') -> materials, mesh/domain,
-sources/ports, monitors -> validate_setup -> screenshot -> start_run ->
+sources/ports (static modes: potentials or DC currents), monitors -> validate_setup -> screenshot -> start_run ->
 get_progress -> export_results -> read_output. Units are case-sensitive
 (MHz != mHz). Stale results are archived automatically when the model changes.
 The agent cannot run code or write arbitrary files; ask the user when a tool is
 missing."""
+
+SOLVER_MODES = ("fdtd", "electrostatic", "magnetostatic")
 
 ctx = AgentContext()
 server = MCPServer("wavesim", instructions=INSTRUCTIONS)
@@ -168,7 +170,8 @@ def create_project(name: Annotated[str, Field(description=(
         "Project name; it is slugified to lowercase [a-z0-9_-] (e.g. 'Coax 50 ohm' -> "
         "'coax_50_ohm')."))],
                    solver_mode: Annotated[str, Field(description=(
-                       "'fdtd' (full-wave time domain, default) or 'electrostatic'."))
+                       "'fdtd' (full-wave time domain, default), 'electrostatic' or "
+                       "'magnetostatic'."))
                    ] = "fdtd") -> dict:
     """Create a new project and open it in FreeCAD.
 
@@ -183,8 +186,8 @@ def create_project(name: Annotated[str, Field(description=(
     project = Project(ctx.projects_root() / slug)
     if project.exists():
         raise ToolError("Project {!r} already exists; use open_project.".format(slug))
-    if solver_mode not in ("fdtd", "electrostatic"):
-        raise ToolError("solver_mode must be 'fdtd' or 'electrostatic'.")
+    if solver_mode not in SOLVER_MODES:
+        raise ToolError("solver_mode must be one of: {}.".format(", ".join(SOLVER_MODES)))
     project.ensure_layout()
     project.specs_path.write_text(specs.template(slug), encoding="utf-8")
     project.params_path.write_text(params.template(slug), encoding="utf-8")
@@ -492,12 +495,14 @@ _PROXIES = {
     "create_material": ("create_material", True), "assign_material": ("assign_material", True),
     "unassign_material": ("unassign_material", True), "set_material": ("set_material", True),
     "list_materials": ("list_materials", False),
-    # excitation / electrostatics / port matrix
+    # excitation / electrostatics / magnetostatics / port matrix
     "add_source": ("add_source", True), "add_gaussian_beam": ("add_gaussian_beam", True),
     "add_lumped_port": ("add_lumped_port", True), "add_modal_port": ("add_modal_port", True),
     "add_spice_line_port": ("add_spice_line_port", True),
     "add_spice_tem_port": ("add_spice_tem_port", True),
     "set_excitation": ("set_excitation", True), "set_potential": ("set_potential", True),
+    "add_current_loop": ("add_current_loop", True),
+    "add_current_port": ("add_current_port", True),
     "configure_port_matrix": ("configure_port_matrix", False),
     # monitors
     "add_probe": ("add_probe", True), "add_snapshot": ("add_snapshot", True),
@@ -529,6 +534,7 @@ _ARG_DIMENSIONS = [
     (re.compile(r"time|duration"), "time"),
     (re.compile(r"resist"), "resistance"), (re.compile(r"capacit"), "capacitance"),
     (re.compile(r"inductan"), "inductance"), (re.compile(r"volt"), "voltage"),
+    (re.compile(r"^current$"), "current"),
     (re.compile(r"sigma"), "conductivity"),
     (re.compile(r"^(eps|mu|amplitude|count)$"), "dimensionless"),
     (re.compile(r"radius|diameter|length|width|height|size|spacing|offset|position|"
@@ -646,9 +652,11 @@ def validate_setup(throughput: Annotated[Optional[float], Field(description=(
 
     Errors (run refused): no geometry assigned, invalid shapes, grid above PARAMS
     MAX_NUM_CELLS, sources/monitors outside the domain, no excitation (FDTD), no
-    conductor (electrostatic), non-positive max time/frequency. Warnings: solids
-    without material, overlapping bodies, objects in the PML, lossy-material time
-    step, PML shell geometry, ... Estimates: cells, memory, dt, steps, runtime."""
+    conductor (electrostatic), no Set Current loop or Current Port, or one that cannot
+    drive a run (magnetostatic), non-positive max time/frequency (FDTD). Warnings:
+    solids without material, overlapping bodies, objects in the PML, lossy-material
+    time step, PML shell geometry, Current Port circuits without a return path,
+    conductors no circuit reaches, ... Estimates: cells, memory, dt, steps, runtime."""
     resolved = ctx.resolved_params()
     max_cells = None
     if "MAX_NUM_CELLS" in resolved and not resolved["MAX_NUM_CELLS"].is_string:
@@ -714,6 +722,43 @@ def voxel_preview(plane: Annotated[str, Field(description="Slice normal: x, y or
     path = project.next_preview_path("voxels_{}".format(plane))
     info = ctx.call("voxel_preview", plane=plane, offset=offset, path=str(path),
                     quantity=quantity, _timeout=1800)
+    return _image_result(info, path)
+
+
+# modifies=True: opening a panel must not interleave with a job export or sweep, and
+# panels that apply edits live (e.g. Domain) could change the model through `options`.
+@tool(modifies=True)
+def capture_window(object: Annotated[str, Field(description=(
+        "Label or name of a setup object with a panel (port, material, monitor, Domain, "
+        "Simulation...) or of a loaded result entry (after load_results)."))],
+                   options: Annotated[Optional[dict], Field(description=(
+                       "Settings applied first, as a user would click them, e.g. "
+                       "{\"combo\": [\"Bz\"], \"check\": {\"Vectors\": false}, "
+                       "\"xlim\": [x0, x1], \"ylim\": [y0, y1]}: 'combo' picks, in each "
+                       "drop-down that offers it, the item with that text; 'check' sets a "
+                       "checkbox by its label; 'xlim'/'ylim' (plot units) zoom a result "
+                       "plot. Use it on result windows; avoid it on setup panels."))] = None,
+                   width: Annotated[Optional[int], Field(description=(
+                       "Result window width in pixels, 64..4096 (give height too)."))] = None,
+                   height: Annotated[Optional[int], Field(description=(
+                       "Result window height in pixels, 64..4096 (give width too)."))] = None):
+    """Capture a setup object's task panel, or a result's window, and show it in chat.
+
+    Shows what screenshot (3D view only) cannot: the panel a double-click opens (it is
+    closed again without pressing OK), or the window of a Results entry, e.g. the
+    inductance matrix or a snapshot. Any task panel the user has open is closed first.
+    Saved as previews/<NN>_window_<object>.png in the project; returns the path and the
+    image. Needs the FreeCAD GUI and, for results, load_results first."""
+    if (width is None) != (height is None):
+        raise ToolError("Give width and height together.")
+    for value in (width, height):
+        if value is not None and not 64 <= value <= 4096:
+            raise ToolError("width/height must be within 64..4096 pixels.")
+    project = ctx.require_project()
+    path = project.next_preview_path("window_{}".format(object))
+    kwargs = {k: v for k, v in (("options", options), ("width", width),
+                                ("height", height)) if v is not None}
+    info = ctx.call("capture_window", obj=object, path=str(path), **kwargs)
     return _image_result(info, path)
 
 
@@ -866,7 +911,8 @@ def export_results(run_id: Annotated[str, Field(description="Finished run (or ma
                        "Also write MP4 animations (needs ffmpeg)."))] = False) -> dict:
     """Export a finished run to outputs/<run>/: CSV (time series with t_s first, spectra
     with f_Hz), PNG plots, GIF animations of snapshots, Touchstone .sNp for ports,
-    electrostatic capacitance/charges, summary.md and manifest.json (see
+    electrostatic capacitance/charges, magnetostatic sources/inductance/coupling,
+    summary.md and manifest.json (see
     docs/OUTPUT_FORMATS.md). Updates outputs/INDEX.md."""
     project = ctx.require_project()
     ctx.auto_archive()

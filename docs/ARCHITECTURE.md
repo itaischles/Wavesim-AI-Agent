@@ -5,7 +5,7 @@ VS Code chat (custom "Wavesim" agent, .github/agents + .github/skills)
       │ MCP (stdio)                         .vscode/mcp.json
       ▼
 wavesim_agent_mcp  (this repo, Python 3.12 venv)
-  server.py        tool definitions (87 tools; geometry/setup generated from api_catalog.json)
+  server.py        tool definitions (90 tools; geometry/setup generated from api_catalog.json)
   context.py       config, current project, active document, busy guard, auto-archive
   orchestrate.py   background job export + console launch, port matrix, sweeps
   params.py units.py specs.py paths.py fingerprint.py archive.py actionlog.py

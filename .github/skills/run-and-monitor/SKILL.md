@@ -17,6 +17,8 @@ description: 'Start an approved Wavesim solver run (single run or N-port port ma
    - full length from `T_MAX` (default; steps = max time / CFL dt), or
    - a quick check with `steps` of a few hundred (Proposal for a first run of a
      new geometry: catches setup errors in seconds/minutes).
+   Static modes (electrostatic, magnetostatic) have no steps or duration: pass
+   neither. Their `percent` covers the whole solve (all solves, if several).
    Do **not** pass `duration` unless the user wants to change the max time
    permanently — prefer `set_param("T_MAX", ...)` so it stays in PARAMS.
    **Approval gate:** if no "go" was given for exactly this run (same setup,

@@ -68,7 +68,7 @@ is. `<name>` is the user's object name from `summary.json`.
 | `modal_<name>` | `port_<si>v/i_*` | Modal port V(t)/I(t) |
 | `lumped_<name>` | `lumped_<i>v/i_*` | Lumped R/L/C port V(t)/I(t) |
 | `spice_<name>` | `spice_<i>v/i_*` | SPICE co-simulation port V(t)/I(t) |
-| `snapshot_<name>` | `snapshot_<i>_<comp>_data` | Field plane: an animation (FDTD) or a static slice (electrostatic or single-frame) |
+| `snapshot_<name>` | `snapshot_<i>_<comp>_data` | Field plane: an animation (FDTD) or a static slice (electrostatic, magnetostatic or single-frame) |
 | `line_<name>` | `line_<i>_*` | Electrostatic field sampled along a curve |
 | `mode_<port>_<mi>` | `mode_<si>_<mi>_*` | Solved TEM port mode |
 | `drive_<k>_<family>_<name>` | `drive_<k>/results.npz` | Port-matrix raw V/I for each drive |
@@ -182,6 +182,25 @@ f_Hz,re_Z_ohm,im_Z_ohm,mag_Z_ohm,phase_deg
   - The tangential column (`F·t̂`) is present for vector fields that have
     tangents.
 
+### 3.6 Magnetostatic results
+
+- `csv/sources.csv`:
+  `source,kind,drive,current_A,voltage_V,resistance_ohm,flux_linkage_Wb,inductance_kind`.
+  - `kind` is `loop` (Set Current filament) or `port` (Current Port).
+  - `resistance_ohm` is the port circuit's DC resistance, empty for an all-PEC
+    circuit. `inductance_kind` is `dc` (current returns through a conductive
+    body) or `hf` (PEC only).
+- `csv/inductance_matrix_H.csv`: `source,<name1>,<name2>,...`, in henries. The
+  diagonal is self-inductance, the off-diagonal mutual inductance. Written only
+  when the inductance was extracted.
+  - A `loop` source's diagonal entry depends on the mesh and is not a result.
+    `summary.md` says so under *Warnings*. Its mutual entries are valid.
+- `csv/coupling.csv` (two or more sources): `k = M / sqrt(Li·Lj)`. Not a result
+  for a pair that includes a `loop`.
+- `csv/current_monitors_A.csv`: `monitor,loop_integral_of_H_A`, one value per
+  current monitor: the current its curve encloses.
+- `csv/snapshot_<name>_slice.csv` as in 3.5, for B, H, A or J.
+
 ## 4. S-parameters (`sparams/`)
 
 **The solver has no native S-parameters.** Every S here is **derived from Z**
@@ -275,8 +294,9 @@ PNGs are written with matplotlib's Agg backend at 110 dpi. Wherever a
 | `zmatrix.png` | Re and Im of every Z-matrix entry (port matrix). |
 | `mode_<port>_<mi>.png` | TEM mode potential φ (normalised, 1 V on the driven conductor). Black outlines are the conductors. The title gives Z0. |
 | `snapshot_<name>_peak.png` | Strongest recorded frame of an FDTD snapshot, with the same colour scale as its GIF. |
-| `snapshot_<name>.png` | Static slice (electrostatic or single-frame). φ uses viridis. A vector field (E/D) shows the magnitude (inferno) with unit in-plane direction arrows, hidden where the field is below 2% of its maximum. |
+| `snapshot_<name>.png` | Static slice (electrostatic, magnetostatic or single-frame). φ uses viridis. A vector field (E/D) shows the magnitude (inferno) with unit in-plane direction arrows, hidden where the field is below 2% of its maximum. |
 | `capacitance_mutual.png` | Heat map of the mutual capacitance matrix in pF. |
+| `inductance_matrix.png` | Heat map of the inductance matrix in nH. |
 
 On snapshot images, a **dashed rectangle** marks the edge of the absorber-free
 interior. Everything outside it is PML. The domain box includes the PML.
@@ -300,7 +320,7 @@ one frame.
 - **MP4:** with `--mp4`, `snapshot_<name>.mp4` is also written when `ffmpeg`
   is on PATH. Otherwise it is skipped with a note "--mp4 requested but ffmpeg
   is not on PATH; MP4 skipped". The export does not fail.
-- Electrostatic slices and single-frame snapshots get no GIF (see Plots).
+- Static slices and single-frame snapshots get no GIF (see Plots).
 
 ## 7. `summary.md`
 
@@ -310,7 +330,7 @@ The sections appear in this order:
 2. `## Run metadata`: a bullet list of `- **key**: value`. The keys, when
    known:
    - **Run identity:** `run_folder`, `run_id` (from `run_state.json`),
-     `project_slug`, `kind` (`fdtd` | `electrostatic` | `mode_only` |
+     `project_slug`, `kind` (`fdtd` | `electrostatic` | `magnetostatic` | `mode_only` |
      `port_matrix`), `run_date` (`run_state.finished_at` → `exit.json` →
      `run_state.created_at` → the summary.json mtime), `params_snapshot`.
    - **Solver:** `solver_mode`, `Nx`, `Ny`, `Nz`, `dx_m`, `dy_m`, `dz_m`
@@ -323,12 +343,14 @@ The sections appear in this order:
      `conformal_area_threshold[_requested]`).
    - **Port matrix:** `drives`, `matrix_ports`.
    - **Electrostatic:** `es_energy_J`, `es_method`, `es_boundary`.
+   - **Magnetostatic:** `ms_energy_J`, `ms_method`, `ms_boundary`, `ms_solves`,
+     `ms_iterations`. `steps` and `sim_time_s` are 0.
    - **Always:** `exported_at`, `z0_ohm`.
 3. `## Parameters (from PARAMS.snapshot.md)`: the first 80 lines of the run's
    parameter snapshot in a code block, when present.
 4. `## Warnings`: spectrum warnings (an undecayed record), a raised conformal
    clamp threshold, a modal sheet divergence above 1e-8, a skipped or fused
-   capacitance, and up to 20 `run.log` lines that contain "warn". `- none` if
+   capacitance, a skipped inductance or a filament's mesh-dependent one, and up to 20 `run.log` lines that contain "warn". `- none` if
    there are none.
 5. `## Errors`: `- **<item>**: <Type>: <message>` for every item that failed.
    `- none` if there are none.
@@ -342,7 +364,7 @@ The sections appear in this order:
   "version": 1,
   "run_dir": "<absolute run folder>",
   "project_slug": "coax",
-  "kind": "fdtd | electrostatic | mode_only | port_matrix",
+  "kind": "fdtd | electrostatic | magnetostatic | mode_only | port_matrix",
   "exported_at": "2026-11-02T11:01:40+02:00",
   "z0_ohm": 50.0,
   "metadata": { "...same keys as summary.md Run metadata...": null },
@@ -360,8 +382,9 @@ The sections appear in this order:
 | `timeseries` | `csv/<label>.csv` time series |
 | `spectrum` | `csv/*_spectrum.csv` |
 | `impedance` | `csv/*_impedance.csv` |
-| `table` | `ports.csv`, `modes.csv`, `charges_C.csv` |
+| `table` | `ports.csv`, `modes.csv`, `charges_C.csv`, `sources.csv`, `current_monitors_A.csv` |
 | `capacitance` | `capacitance_matrix_F.csv` |
+| `inductance` | `inductance_matrix_H.csv`, `coupling.csv` |
 | `slice` | `csv/snapshot_*_slice.csv` |
 | `field_line` | `csv/line_*.csv` |
 | `touchstone` | `sparams/*.sNp` |

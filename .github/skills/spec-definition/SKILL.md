@@ -74,6 +74,14 @@ specify conductor potentials or floating charges (`## Sources & Waveforms` →
 "Conductor potentials"), electrostatic boundaries (`ground`/`symmetry`), whether
 to extract the capacitance matrix, and field-along-curve monitors.
 
+Magnetostatic mode: Sources & Waveforms / Ports are "not applicable" for
+waveforms and full-wave ports; instead specify the DC sources (`## Sources &
+Waveforms` → "DC sources": each Set Current loop or Current Port with its current
+or voltage and direction), which bodies carry current (PEC, σ, resistors), the
+magnetostatic boundaries (`flux wall`/`symmetry`) and box size, whether to
+extract the inductance matrix, and which inductance is wanted (high-frequency
+with PEC, or DC with finite σ).
+
 ## Procedure
 1. `read_specs`, `read_params`, `list_objects` (they may have changed since).
 2. Pick the next open checklist area (natural order: goal → geometry, part by

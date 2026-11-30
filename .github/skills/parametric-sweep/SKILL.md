@@ -55,6 +55,9 @@ already validate (`setup-simulation` done); ideally one single run has finished
    outputs vs parameter value with units; show the most relevant per-point plots
    (`list_outputs(<point run_id>)` → `read_output`), e.g. the S11 or impedance
    plot of each point. State the trend in one or two sentences.
+   Magnetostatic: `results.csv` holds each source's resistance, flux linkage and
+   current but not the inductance matrix; with one source L = flux linkage /
+   current, otherwise read each point's `inductance_matrix_H.csv`.
 9. `read_params` to confirm the base values are back. If the sweep was
    interrupted (MCP server restart), compare PARAMS with the sweep's
    `PARAMS.base.md` (`read_output`) and restore with `write_params` if needed.

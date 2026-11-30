@@ -35,16 +35,18 @@ GROUPS = [
                                      "set_mesh", "mesh_info", "refine_body"]),
     ("Materials", ["create_material", "assign_material", "unassign_material", "set_material",
                    "list_materials"]),
-    ("Sources, ports and potentials", ["add_source", "add_gaussian_beam", "add_lumped_port",
+    ("Sources, ports, potentials and currents", ["add_source", "add_gaussian_beam", "add_lumped_port",
                                        "add_modal_port", "add_spice_line_port",
                                        "add_spice_tem_port", "set_excitation", "set_potential",
+                                       "add_current_loop", "add_current_port",
                                        "configure_port_matrix"]),
     ("Monitors", ["add_probe", "add_snapshot", "add_energy_monitor", "add_dissipation_monitor",
                   "add_voltage_monitor", "add_current_monitor", "add_field_line_monitor",
                   "set_monitor_path"]),
     ("Setup inspection and editing", ["list_setup", "get_object", "modify_object",
                                       "delete_setup_object", "validate_setup"]),
-    ("Previews", ["screenshot", "voxel_preview", "cross_section", "set_visibility"]),
+    ("Previews", ["screenshot", "capture_window", "voxel_preview", "cross_section",
+                  "set_visibility"]),
     ("Runs, port matrix and sweeps", ["start_run", "get_progress", "cancel_run", "list_runs",
                                       "load_results", "archive_run", "run_port_matrix",
                                       "run_sweep", "get_sweep_progress"]),
@@ -65,6 +67,15 @@ EXAMPLES = {
     "import_step": {"path": "imports/housing.step"},
     "validate_setup": {},
     "screenshot": {"view": "iso"},
+    "capture_window": {"object": "Inductance matrix"},
+    "add_current_loop": {"label": "Coil", "circle": {"center": [0, 0, 0],
+                                                     "radius": "=COIL_R", "normal": "z"},
+                         "current": "1 A"},
+    "add_current_port": {"label": "Feed", "current": "1 A",
+                         "terminal_a": {"object": "Ring",
+                                        "face": {"normal": "+y", "at_y": 14.25}},
+                         "terminal_b": {"object": "Ring",
+                                        "face": {"normal": "-y", "at_y": 15.75}}},
     "voxel_preview": {"plane": "z", "offset": "0.8 mm"},
     "start_run": {"run_name": "baseline", "steps": 400},
     "get_progress": {"run_id": "runs/20261102-1040_baseline"},
@@ -148,7 +159,7 @@ alongside it.
 * **Returns** are JSON objects; FreeCAD objects are described as
   `{{"name", "label", "type", "properties": {{...}}, "expressions": {{...}}}}` with
   lengths in mm, frequencies in Hz, times in s, angles in deg. `screenshot`,
-  `voxel_preview` and image `read_output` also return the image itself.
+  `capture_window`, `voxel_preview` and image `read_output` also return the image itself.
 * There is **no** tool to run code or write arbitrary files — by design.
 
 ## Typical workflow
@@ -158,7 +169,7 @@ alongside it.
 3. `write_specs` (requirements, open questions), then `write_params` (every number).
 4. Geometry tools with `"=PARAM"` dimensions; `screenshot`.
 5. `create_material` / `assign_material`; `set_run_settings`, `set_mesh`, `set_domain`.
-6. Sources/ports, monitors; `list_setup`, `validate_setup`, `voxel_preview`.
+6. Sources/ports (potentials or DC currents in the static modes), monitors; `list_setup`, `validate_setup`, `voxel_preview`.
 7. `start_run` → poll `get_progress` → `export_results` → `list_outputs` / `read_output`
    → optionally `load_results`.
 8. Changes: `set_param` (stale runs archive themselves), `run_sweep`, `run_port_matrix`.

@@ -22,6 +22,7 @@ agent does meanwhile.
 | 11 | **Bindable fillet radius, chamfer size, extruded-polygon vertices, transform** | Rule "every number from PARAMS, bound" cannot be fully honoured | Re-create the feature on PARAMS change, or vertex expressions | Prefers bindable alternatives; otherwise missing-tool report and the unbound current value only if the user accepts (recorded in SPECS). Sweeps refuse such parameters. |
 | 11b | **Expressions for integer/ratio settings** (`pml_cells`, `cells_per_wavelength`, `cells_per_feature`, `max_grading`, `curvature_refinement`, `refine_body` cells, snapshot `every_n_steps`) | Same rule; these arguments accept plain numbers only | Accept `"=NAME"` with a `[-]` parameter | Tries `bind_param` on the property shown by `get_object`; if refused, missing-tool report + user decision. |
 | 11c | **Charge unit in PARAMS** (`C`, `nC`, `pC`, `fC`) | `set_potential(charge=...)` for floating conductors cannot come from PARAMS | Add charge to the unit whitelist and to `set_potential` binding | Missing-tool report; current value only if the user accepts. |
+| 11d | **Direct PARAMS binding of a magnetostatic current or voltage** | `add_current_loop` / `add_current_port` take numbers or quantities only for `current`/`voltage`, and `bind_param` refuses an `[A]` or `[V]` parameter because the workbench declares `Current`/`Voltage` dimensionless | Accept `"=NAME"` in the two tools; register the properties' dimensions in the workbench (`api_common`) | Creates the source with the present value, then binds it with `modify_object(props={"Current": "=NAME"})`, which works. |
 | 12 | **Dispersive / anisotropic materials** | Metals at optical frequencies, ferrites, plasmas | `create_material(model="drude", ...)` | Missing-tool report. |
 | 13 | Solver performance settings (numba thread count, voxelisation process count) | Manual mentions them; long runs | `set_config("threads", N)` | Not offered. |
 
@@ -34,7 +35,7 @@ agent does meanwhile.
 | D3 | `configure_port_matrix` | refers to `export_port_matrix_jobs` — the tool is `run_port_matrix` | Skills name `run_port_matrix`. |
 | D4 | `create_material` | accepts any `eps > 0`; the GUI panel enforces `eps ≥ 1` | Physics guide notes it. |
 | D5 | Waveform defaults | sources/ports default to a 30 GHz Gaussian, the Simulation `max_frequency` defaults to 1 GHz | Skills always pass `fmax="=F_MAX"` explicitly. |
-| D6 | Manual vs tools | Manual says the port matrix gives Z/Y only; the harness exports S and `.sNp` (Z0 = 50 Ω default). Manual lists a CUDA backend (removed). Manual cell cap 10 M vs `MAX_NUM_CELLS`. | Physics guide records the discrepancies. |
+| D6 | Manual vs tools | The GUI port matrix gives Z/Y only; the exporter derives S and `.sNp` (Z0 = 50 Ω default; manual v0.3 §A.3, §C.3). Manual v0.3 §12.3 still lists a CUDA backend as unsupported (removed from Wavesim). Manual cell cap 10 M vs `MAX_NUM_CELLS`. | Physics guide records the discrepancies. |
 
 ## Possible bugs observed
 
@@ -47,8 +48,15 @@ agent does meanwhile.
 * **Not bindable to PARAMS** (value read once): fillet radius / chamfer size,
   extruded-polygon vertices, `transform` arguments (see items 11–11c).
 * **Fingerprint scope:** it covers material-assigned geometry and the Simulation
-  tree; the *geometry* of a monitor's path object (voltage/current/field-line
-  curve) is not hashed (the link is), so editing that curve does not archive runs.
+  tree; the *geometry* of a path object (voltage/current/field-line monitor or
+  Set Current loop curve) is not hashed (the link is), so editing that curve does not archive runs.
+* **`add_current_loop` / `add_current_port`** can report "was created but cannot
+  drive a run" and leave the object in the model; delete or fix it.
+* **`capture_window`** needs the FreeCAD GUI and closes any open task panel. Passing
+  `options` for a setup panel that applies edits live (Domain) could change the
+  model, so the tool is refused while a job export or sweep is using the model.
+* **`validate_setup`** gives no runtime estimate in the static modes, and it does not
+  check that the mesh resolves a Current Port's gap faces (the solver does).
 * **SPICE ports** are wired through but untested (no ngspice/PySpice on the
   build machine); **MP4 export** untested (no ffmpeg).
 * **Runtime estimates** in `validate_setup` assume 1e8 cell-updates/s; calibrate

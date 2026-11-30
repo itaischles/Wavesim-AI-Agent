@@ -1,7 +1,7 @@
 # What the Wavesim tools can and cannot build
 
 Feasibility reference for the specification phase. Source: `docs/TOOLS.md`
-(87 tools) and `docs/MISSING_TOOLS.md`. "No tool" means the agent has no
+(90 tools) and `docs/MISSING_TOOLS.md`. "No tool" means the agent has no
 tool for it — not necessarily that Wavesim cannot do it. Report anything in the
 "No tool" lists with the *Missing tool* template.
 
@@ -31,7 +31,8 @@ arrays, or import a STEP made elsewhere.
 
 ## Materials
 Isotropic `eps`, `mu`, `sigma` (S/m) or PEC (`create_material`, `set_material`,
-bindable). Background medium via `set_domain(background=...)`.
+bindable). `carries_current` (`auto` / `conductor` / `insulator`) decides whether a
+body carries DC current in magnetostatics. Background medium via `set_domain(background=...)`.
 **No tool:** dispersive (Debye/Drude/Lorentz) models, anisotropic tensors,
 magnetic conductivity, frequency-dependent tables.
 
@@ -59,6 +60,17 @@ solve, user-defined arbitrary waveforms from a file, current sheet sources.
 (`ground` / `symmetry`) in `set_domain`, snapshots `phi`/`E`/`D`,
 `add_field_line_monitor`.
 
+## Magnetostatic
+`set_solver_mode('magnetostatic', extract_inductance=...)`; DC sources:
+`add_current_loop` (filament around a closed curve, points or a circle) and
+`add_current_port` (current or voltage drive across a gap between two flat faces
+of a conductor); `carries_current` on materials; `ms_boundaries` (`flux wall` /
+`symmetry`) in `set_domain`; snapshots `B`/`H`/`A`/`J`; current monitors give ∮H·dl.
+Results: inductance matrix, coupling, DC resistance, flux linkage, field energy.
+**No tool:** frequency-dependent (skin-effect, eddy-current) inductance or
+resistance, nonlinear/saturating materials, permanent magnets, force/torque, open
+boundaries (bracket with the two wall types instead), a voltage-driven loop.
+
 ## Monitors
 Point probe (`Ex…Hz`, `|E|`, `|H|`), field snapshot plane (E, H, Poynting S;
 GIF animation), total energy (interior/full), ohmic dissipation, voltage
@@ -72,15 +84,16 @@ extraction, SAR, 3D volume field export.
 Cell size / cells per wavelength / cells per feature (`set_mesh`), graded
 non-uniform grid, min cell, curvature refinement, per-body refinement
 (`refine_body`), subpixel smoothing + conformal PEC (`set_run_settings`),
-padding per face, PML/PEC per face, PML cells, background (`set_domain`).
+padding per face, PML/PEC per face (static modes have their own walls), PML cells, background (`set_domain`).
 **No tool:** PMC walls, periodic / Bloch boundaries.
 
 ## Runs and outputs
 Single run (`start_run`, optional `steps`/`duration`), port matrix, one-parameter
 sweep with explicit values (`run_sweep`), cancel, archive. Exports: CSV time
 series and spectra, port impedance, Touchstone `.sNp`, S/Z CSV, capacitance and
-charges, PNG plots, GIF (MP4 with ffmpeg), `summary.md`, `manifest.json`,
-sweep `summary.md` + `results.csv`.
+charges, inductance, coupling and source tables, PNG plots, GIF (MP4 with ffmpeg), `summary.md`, `manifest.json`,
+sweep `summary.md` + `results.csv`. Setup panels and result windows as images:
+`capture_window`.
 **No tool:** multi-parameter / nested sweeps, optimisation loops, custom
 post-processing (fitting, de-embedding, custom plots), restarting a run from a
 saved state.

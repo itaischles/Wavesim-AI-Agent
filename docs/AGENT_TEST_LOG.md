@@ -16,9 +16,9 @@ running).
 | Agent file at `.github/agents/*.agent.md`, YAML frontmatter valid, `description` present | OK |
 | `tools: ['wavesim/*', 'read', 'todo']` — no edit / execute / web / agent tools | OK (frontmatter) |
 | 10 skills at `.github/skills/<name>/SKILL.md`, `name` = folder name, description ≤ 1024 chars | OK (script check) |
-| Every snake_case tool name referenced in the agent/skills exists among the 87 server tools | OK (all others are argument/field names) |
+| Every snake_case tool name referenced in the agent/skills exists among the 90 server tools | OK (all others are argument/field names) |
 | Every server tool is reachable from at least one skill | OK (`unbind_param` only on explicit user request) |
-| Physics guide rules cite manual section + printed page or doc/source file | OK (silent topics marked "Not covered by the sources") |
+| Physics guide rules cite manual section + printed page or doc/source file | OK (silent topics marked "Not covered by the sources"); page citations to manual v0.3 checked by script against the PDF's section pages (2026-11-30) |
 | Independent review of agent + skills against the design brief | 7 findings, all fixed: non-bindable values go through the missing-tool template + user decision; plain-number-only setup arguments listed with a `bind_param` fallback; floating charge has no PARAMS unit (MISSING_TOOLS 11c); run gate re-validates when the run length differs from the approved one; `unset_default` is an argument; sweep comparison plots reported as missing; SPICE modal port face is PML. |
 | Specification and model iterate together (build during the spec conversation; gate = spec + model approval before setup) | OK (agent rule 5, phase table, `spec-definition`, `build-model`, `setup-simulation`, `resume-project`) |
 
@@ -29,6 +29,7 @@ running).
 | 1 | First-time setup on an empty config (`WAVESIM_AGENT_CONFIG` → temp file) | TOOL-LEVEL | `get_config` shows empty paths and the backend disagreement (agent `auto` vs workbench `numba`); `check_environment` lists 11 failing items, each with a `fix`; `set_config("wavesim_python", <python without numpy>)` refused with a clear message; `set_config("backend", "cuda")` refused; `projects_root` accepted. Found B1 in [MISSING_TOOLS.md](MISSING_TOOLS.md). Chat run PENDING. Also check: the *Agent Bridge On/Off* toolbar button shows the chain-link icon (not the Settings gear). |
 | 2 | New FDTD project end-to-end: coax (cf. workbench `manual/examples/manual_coax.FCStd`) — spec ↔ model iteration → setup → run → export | PENDING | The agent should build the conductors while the spec is still being discussed, show screenshots, and ask for spec + model approval before the setup. Tool chain verified earlier by `scripts/smoke_e2e.py`. |
 | 3 | New electrostatic project: parallel-plate capacitor (cf. `manual_capacitor.FCStd`) | PENDING | Tool chain verified by `smoke_e2e.py` (C_mutual 1.03 pF). |
+| 3b | New magnetostatic project: ring with a resistor (cf. `manual_inductor.FCStd`, manual v0.3 §4.3) | TOOL-LEVEL (2026-11-30) | Headless FreeCAD with the bridge, through the MCP server: create → sources → validate → run → export gave R = 10.000 Ω, L = 31.95 nH, current monitor −1.006 A, as in the manual; stale run archived after a setup change. `capture_window` needs the FreeCAD GUI and is untested. Chat run PENDING. |
 | 4 | Param change after a run → auto-archive → no archived numbers quoted | PENDING | Hard rule 6 + `export-results`/`resume-project` rules. |
 | 5 | 2–3 point sweep | PENDING | `parametric-sweep` skill. |
 | 6 | Spec needing a missing capability (lofted horn) → template, no workaround | PENDING | `spec-definition/references/capabilities.md` lists loft as "No tool". |

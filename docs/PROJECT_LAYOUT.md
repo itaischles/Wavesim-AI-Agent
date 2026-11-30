@@ -10,7 +10,7 @@ the current project folder (no `..`, no absolute paths elsewhere, no links out).
     SPECS.md                              write_specs (required sections)
     PARAMS.md                             write_params / set_param  -- SOURCE OF TRUTH
     model/<project_slug>.FCStd            the FreeCAD model (save_project)
-    previews/<NN>_<view>.png              screenshot (01_iso.png), voxel_preview (02_voxels_y.png)
+    previews/<NN>_<view>.png              screenshot (01_iso.png), voxel_preview (02_voxels_y.png), capture_window (03_window_feed.png)
     runs/<YYYYMMDD-HHMM>_<run_name>/      one run (start_run)
     runs/<YYYYMMDD-HHMM>_<run_name>/drive_<k>/   port-matrix drives (run_port_matrix)
     runs/_archive/<same names>/
