@@ -1,3 +1,8 @@
+> **This repository has moved and is archived.** The Wavesim AI agent is now the
+> `agent/` folder of [itaischles/Wavesim](https://github.com/itaischles/Wavesim),
+> which combines the solver, the FreeCAD workbench and the AI agent with this
+> history preserved. Please clone and report issues there.
+
 # Wavesim AI Agent
 
 An AI agent for VS Code (GitHub Copilot agent mode, or Claude Code) that drives an
